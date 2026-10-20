@@ -8,7 +8,7 @@
 
 Pod::Spec.new do |s|
   s.name             = 'OmiKit'
-  s.version          = '1.12.0'
+  s.version          = '1.12.1'
   s.homepage         = "https://omicall.com/"
   s.summary          = "OMICall Framework"
   s.license          = { :type => 'MIT', :file => 'LICENSE' }

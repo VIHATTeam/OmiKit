@@ -1,5 +1,17 @@
 # CHANGELOG of OmiKit
 
+## [1.12.1] - 2026-10-20
+
+### Fix — distorted, delayed audio after a re-INVITE (Opus 24 kHz offer)
+
+- **Symptom (reported by the PBX):** a call that started with Opus at 48 kHz later sent a re-INVITE offering Opus at 24 kHz (`maxplaybackrate=24000;sprop-maxcapturerate=24000`), for example after a network change. The PBX, which had negotiated 48 kHz, switched mid-call and the audio became distorted and delayed.
+- **Cause:** when call quality (MOS) dropped, the SDK lowered the global Opus settings: sample rate 24/16/12 kHz, and a different packet time. These settings do not change the running stream. They only appear in the next SDP offer, which is the re-INVITE of the same call.
+- **Fix:**
+  - Opus always offers 48 kHz.
+  - While a call is up, the packet time is no longer changed.
+  - Only the bitrate and encoder complexity still follow the network.
+  - No API change.
+
 ## [1.12.0] - 2026-10-15
 
 ### New — consult (attended) transfer, same API as the Android SDK 2.9.1
