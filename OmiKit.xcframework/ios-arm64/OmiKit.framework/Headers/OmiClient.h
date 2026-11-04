@@ -409,6 +409,32 @@
 
 + (int)getLogLevel;
 
+/**
+ * Upload the SDK log after EVERY call of the listed accounts, including calls that end
+ * normally (same as Android SDK setLogWhitelist). By default the log is only uploaded on
+ * specific failures, so quality problems on calls that still end with 200 (no audio,
+ * frozen video) never get a log.
+ *
+ * Each entry is case-insensitive and can be:
+ *   - `sip_domain` or `domain_sip` (e.g. `101_it51` / `it51_101`): one account;
+ *   - `domain` (e.g. `it51`): every account of that domain.
+ *
+ * The app decides where the list comes from (its backend, Firebase Remote Config, ...).
+ * With Remote Config, fetch it once per launch with the default 12 h cache.
+ * Pass nil or an empty array to turn it off. The list is persisted across launches.
+ *
+ * Privacy: the log contains the remote party's number — enable only for internal
+ * accounts or customers who agreed.
+ *
+ * @code
+ * [OmiClient setLogWhitelist:@[@"it51_101", @"nnpanda0410"]];
+ * @endcode
+ */
++ (void)setLogWhitelist:(NSArray<NSString *> *_Nullable)accounts;
+
+/// YES when the logged-in account matches an entry of setLogWhitelist:.
++ (BOOL)isLogWhitelisted;
+
 + (void)sendLogRTPCall:(OMICallInfoItem *_Nonnull)_OMICallInfoItem;
 
 + (void)handleEndpointNotAvailable:(NSString *)toNumber isVideo:(BOOL)isVideo retry:(int)retryTimes isFirstCall:(BOOL)isFirstCall result:(void (^)(OMIStartCallStatus status))completion;

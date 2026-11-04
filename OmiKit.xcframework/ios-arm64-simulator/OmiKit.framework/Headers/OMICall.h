@@ -414,6 +414,10 @@ typedef NS_ENUM(NSInteger, OMICallTerminateReason) {
  */
 @property (nonatomic) NSString * _Nullable pushDialogUuid;
 
+/// Raw VoIP push payload this call was created from (latest push for the call), nil for calls
+/// not created from a push. Diagnostics only — logged when a push never gets its INVITE.
+@property (nonatomic, copy) NSDictionary * _Nullable pushPayload;
+
 /**
  * sipNumber is selected number for called out/in
  */

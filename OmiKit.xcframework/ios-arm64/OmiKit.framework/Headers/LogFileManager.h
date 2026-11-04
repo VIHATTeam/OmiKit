@@ -29,6 +29,11 @@ NS_ASSUME_NONNULL_BEGIN
 // Gửi file log lên server
 - (void)uploadLogFileWithCompletion:(void(^)(BOOL success, NSError * _Nullable error))completion;
 
+/// Same as uploadLogFileWithCompletion:, with the number of the call the log is about
+/// (sent as `refId`). nil → the current call's remote number, or "a" when there is no call.
+- (void)uploadLogFileWithRefId:(NSString * _Nullable)refId
+                    completion:(void(^ _Nullable)(BOOL success, NSError * _Nullable error))completion;
+
 // Reset tên file log (sinh file mới)
 - (void)resetLogFileName;
 

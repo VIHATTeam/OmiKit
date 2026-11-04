@@ -1,5 +1,66 @@
 # CHANGELOG of OmiKit
 
+## [1.12.3] - 2026-11-04
+
+### Fix — no audio after switching network (Wi-Fi ↔ cellular) during an incoming call
+
+- **Symptom:** an incoming call was answered on Wi-Fi. A few seconds later the phone moved to 4G/5G, the SDK sent its network-change re-INVITE, and from then on neither side heard anything. Outgoing calls survived the same switch.
+- **Cause:**
+  - The PBX offers incoming calls without ICE, so the call runs without ICE over the TURN relay.
+  - On a network change, the SDK re-creates the media.
+  - The new offer in the re-INVITE then carried ICE, as if it were a new call.
+  - The PBX accepted it and switched the running audio stream to ICE mid-call, and the audio was lost.
+- **Fix (OMISIP):**
+  - When media is re-created during a call that never used ICE, the re-INVITE offer carries no ICE: only the new relay address. The PBX keeps the stream exactly as it was set up.
+  - Calls that use ICE (outgoing calls) are unchanged.
+  - No API change.
+
+### New — the SDK log is uploaded when a push rings without a call
+
+- **Problem:** when a VoIP push showed an incoming call but no SIP INVITE ever followed (a "ghost push"), the call ended without any log reaching the server, so these cases could not be traced.
+- **Now:** when a call created from a push ends and its INVITE never arrived, the SDK uploads its log. This covers both cases: the SDK ends the call itself, or the user declines it.
+  - Before uploading, the SDK writes a `[GHOST-PUSH]` entry into the log with:
+    - the full push payload;
+    - the user: SIP account, domain, login type;
+    - the device: SDK and app version, model, iOS version, device id, and the last 12 characters of the VoIP and FCM tokens;
+    - the network: type, public IP, carrier, SIP proxy;
+    - how long the push waited, and whether the SIP account was registered.
+  - At most one upload every 10 minutes per device. The log keeps growing in between, so nothing is lost; it goes with the next upload.
+- New property `OMICall.pushPayload`: the push payload a call was created from.
+
+### New — `setLogWhitelist`: always upload the log for chosen accounts or domains (same as Android SDK)
+
+- `[OmiClient setLogWhitelist:]`: the SDK uploads its log after **every** call of the listed accounts, including calls that end normally (no audio, frozen video). Each entry is case-insensitive:
+  - `sip_domain` or `domain_sip` (for example `it51_101`) for one account, as on Android;
+  - `domain` (for example `it51`) for every account of that domain. This form is iOS-only for now.
+- The app decides where the list comes from. With Firebase Remote Config, fetch it once per launch with the default 12-hour cache. Pass nil or an empty array to turn it off; the list is kept across launches.
+- `[OmiClient isLogWhitelisted]`: whether the logged-in account matches the list.
+- Privacy: the log contains the other party's number. Enable it only for internal accounts or customers who agreed.
+
+No change to the call flow: uploads run in the background after the call has ended.
+
+## [1.12.2] - 2026-10-22
+
+### Fix — consult transfer: no final transfer status when the PBX ends the transfer with BYE
+
+- **Symptom:** after `completeConsultTransfer`, the PBX accepted the REFER (202) and then hung up the customer call (BYE) without sending a final NOTIFY. `OMITransferStatusNotification` never came with `isFinal = YES`, so an app waiting for it kept its consult screen open. The customer was in fact transferred.
+- **Fix:** when the transferred customer call ends while the transfer result is still pending, the SDK posts the final status itself:
+  - **200** if the PBX had accepted the REFER;
+  - **0** if the customer hung up before that.
+  No duplicate is posted when a final NOTIFY already arrived. No API change.
+
+### Fix — consult transfer refused (404) on incoming calls answered from a push
+
+- **Symptom:** on an incoming call that arrived by VoIP push, `startConsultCall` always returned `SwitchboardNotConnected` (404) and no consult call was placed. Outgoing calls worked.
+- **Cause:** a call created from a push has no SIP account attached, and the consult start required one.
+- **Fix:** the consult uses the registered SIP account when the customer call has none, the same account outgoing calls use. No other flow changes.
+
+### Fix — the answered call was dropped when a ringing call was hung up by this phone
+
+- **Symptom:** cancelling a consult while the extension was still ringing ended the **customer** call locally: no BYE was sent, the agent lost the call and the customer was left hanging.
+- **Cause:** a fallback that detects a remote CANCEL from the SIP transport log also matched the CANCEL this phone sends when it hangs up a ringing call. It then forced the other live call, the answered customer call, to "disconnected".
+- **Fix:** the fallback now reacts only to an **incoming** CANCEL, like the BYE fallback next to it, and never ends a call that is already answered. Detection of a caller hanging up a ringing incoming call (missed call) is unchanged.
+
 ## [1.12.1] - 2026-10-20
 
 ### Fix — distorted, delayed audio after a re-INVITE (Opus 24 kHz offer)
