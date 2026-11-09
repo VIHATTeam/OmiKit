@@ -1,5 +1,21 @@
 # CHANGELOG of OmiKit
 
+## [1.12.4] - 2026-11-09
+
+### Change — clearer push log entries
+
+- **Problem:** in 1.12.3 every push call that ended before its INVITE arrived was logged as `[GHOST-PUSH]`. The name suggested a bad push, while most of these pushes were valid. The log also did not say who ended the call, and several pushes rejected by the SDK left no trace.
+- **Now:**
+  - `[GHOST-PUSH]` is renamed `[PUSH-NO-INVITE]`. The entry gains `cause=`, which says who ended the call:
+    - `spam-check`: the SIP account was registered and no INVITE arrived;
+    - `answer-timeout`: the user answered and no INVITE arrived within 20 s;
+    - `end-action`: the user declined, or the app sent a `CXEndCallAction`.
+  - Every VoIP push is written to the log on arrival (`[PUSH] received`), with its payload and the account check.
+  - A push the SDK rejects before showing a call is logged as `[PUSH-REJECTED]` with the reason, then the log is uploaded. Reasons: callId missing or not a UUID, missing fields, push for another account or from the user's own number, a second call while one is still ringing, CallKit not ready. These pushes show in Recents as an unknown caller.
+  - A `voip_cancel` push is logged with its payload. It is not uploaded.
+  - Upload rate limit is unchanged: at most one upload every 10 minutes per device.
+- No API change. Call handling is unchanged.
+
 ## [1.12.3] - 2026-11-04
 
 ### Fix — no audio after switching network (Wi-Fi ↔ cellular) during an incoming call
@@ -38,6 +54,22 @@
 - Privacy: the log contains the other party's number. Enable it only for internal accounts or customers who agreed.
 
 No change to the call flow: uploads run in the background after the call has ended.
+
+### Change — log upload fields now match the Android SDK
+
+The fields sent with an uploaded log (`POST /internal/log/add`) were partly hard-coded. They are now filled the same way as on Android:
+
+| Field | Before | Now |
+|---|---|---|
+| `keyword` | `<sip>_<domain>_<SIP password>` | `<sip>_<domain>`. The SIP password is no longer sent |
+| `refId` | `"1"` | The other party's number for the call the log is about; `"a"` when there is no call |
+| `subType` | `"1"` | `"Apple <model>"`, for example `Apple iPhone 15` |
+| `tenantId` | `"1"` | The SIP domain; `"a"` before login |
+
+- Headers are unchanged: `X-Key` / `X-Value`.
+- `[OmiClient getSipInfo]` is unchanged.
+- New method `[LogFileManager uploadLogFileWithRefId:completion:]`. `uploadLogFileWithCompletion:` still works as before.
+- Log server: iOS logs are now searched by `keyword` = `sip_domain` and `tenantId` = domain, like Android logs.
 
 ## [1.12.2] - 2026-10-22
 
