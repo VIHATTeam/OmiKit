@@ -1,5 +1,24 @@
 # CHANGELOG of OmiKit
 
+## [1.12.5] - 2026-11-19
+
+### Fix — the real phone number leaked through the iPhone Recents list when phone masking was on
+
+- **Symptom:** with `setIsPartialPhoneNumber:YES`, incoming calls showed a masked number (`090*******`), but their Recents entries still kept the real number:
+  - on iOS 17/18 the call detail page showed it in the line above the masked name (`090 2863556 · <app> audio`);
+  - on every iOS version the entry's Message, Create New Contact and Share Contact actions used it, and Recents syncs through iCloud to the user's other devices.
+- **Cause:** CallKit stores each call's handle in Recents. For incoming calls, masking only changed the displayed name; the handle stayed the real number. Outgoing calls already used the masked number.
+- **Fix:**
+  - With masking on, incoming calls now report the masked number as the handle too, in the same masking style. Calls still appear in Recents, with the masked number everywhere.
+  - The short call shown for a duplicate VoIP push now also uses the masked number.
+  - Calls with masking off are unchanged.
+- **Behavior change for apps:** with masking on, calling back from Recents gives the app the masked number (`090*******`) instead of the real one, so the call-back cannot reach the caller. Outgoing calls already behaved this way. Users should call back from the app's own call history. Also, iOS can no longer match a masked incoming call to a contact saved on the phone, so the call shows the masked number instead of the contact's name.
+
+### Fix — less personal data in logs
+
+- The full VoIP push payload (caller number, name) is no longer printed to the system console.
+- The SDK log file is excluded from iCloud and computer backups.
+
 ## [1.12.4] - 2026-11-09
 
 ### Change — clearer push log entries
