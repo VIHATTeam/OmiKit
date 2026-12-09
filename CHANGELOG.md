@@ -1,5 +1,39 @@
 # CHANGELOG of OmiKit
 
+## [1.12.6] - 2026-12-09
+
+### Fix — answered call with no audio in either direction
+
+- **Symptom:** an incoming call from a VoIP push was answered and the SIP signaling completed (200 OK, ACK), but neither side heard anything. The SDK never opened the sound device for the call, so it sent and received no RTP. The agent hung up after a few seconds. Seen on iOS 27.2.1 with OmiKit 1.12.5, 4 of 14 calls on one device.
+- **Cause:** not yet confirmed. The sound device only opens after CallKit activates the audio session. The open was either never started, cancelled by a close request, or dropped because the SDK's call engine was not marked as started. The uploaded log did not record which.
+- **Fix:**
+  - About 4 seconds after a call connects, the SDK checks that the sound device is open. If it is not, the SDK writes the reason into the log, configures the audio session (and activates it if CallKit has not), then opens the sound device again.
+  - Calls whose sound device opened normally are not affected.
+- **New log entries:** the uploaded SDK log now records each audio step as `[AUDIO]`: CallKit answer, audio session activated and deactivated, each sound device open request with its result or the reason it was skipped, close requests, audio interruptions, and `[SND-2]` when the check above reopens the device.
+- No API change.
+
+### Faster login and device registration
+
+- **Problem:** login and the `devices/add` call felt slow. Before each authenticated API request was even sent, the SDK spent 2–8 seconds reloading the logged-in user, which read the SIP password from the Keychain again each time (about 0.5 s per read on device). Each request read it 4 times, and requests made in parallel waited for each other.
+- **Fix:** the SIP password is kept in memory after the first read and updated whenever it is saved or removed (login, password change, logout). Each request reads the user once.
+- **Result (measured on device):** the SDK no longer adds any delay before sending a request (it added 2–8 seconds before). In the sample app, `getOmiDevices` now takes 0.05 s instead of 12.85 s. The server's own response time is unchanged.
+- No API change.
+
+### Security — no secrets in logs
+
+- **SIP authentication:** in `Authorization` / `Proxy-Authorization` headers, the `response` and `cnonce` values are replaced with `***` in the console and in the uploaded log file. Together they were enough to guess the SIP password offline.
+- **Media encryption keys:** for accounts using TLS and SRTP, the key after `inline:` in `a=crypto` lines is replaced with `***`.
+- **API logging** (`setAPILogBodyEnabled:`, and the device list logged by `getOmiDevices`): values of `token`, `voip_token`, `credential`, `password`, `access_token`, `refresh_token`, `api_key` and `secret` fields are replaced with `***`. These included other devices' push tokens and the TURN password.
+- **Console in Release builds:** the SDK now prints only warnings and errors to the device console. Debug builds still print everything. The uploaded log file and a log handler set with `setLogCallBackBlock:` still receive every message.
+- Phone numbers, extensions, SIP domains, IP addresses and device IDs are still logged, because they are needed for debugging.
+- **Internal keys:** the log upload key and the SDK's internal API credentials are no longer stored as plain text in the SDK binary. This only stops them from being read straight out of the binary; the app still sends them, so the server must treat them as public (write-only upload key, separate access for reading logs).
+- No API change.
+
+### Note for apps — showing the caller's number
+
+- The PBX can now send the caller's number masked, for example `096****005`. The SDK handles it: the call rings, CallKit and Recents show `096****005`, and `OMICall.callerNumber` is `096****005`.
+- `OMICall.remoteURI` is the raw SIP address (`<sip:096****005@domain>`), meant for debugging. To show the number, use `callerNumber` for incoming calls and `numberToCall` for outgoing calls. The sample app now does this.
+
 ## [1.12.5] - 2026-11-19
 
 ### Fix — the real phone number leaked through the iPhone Recents list when phone masking was on
