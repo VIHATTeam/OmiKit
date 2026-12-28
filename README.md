@@ -13,7 +13,7 @@ Official iOS SDK for [OMICall](https://omicall.com/) — embed audio/video VoIP 
 
 | | Minimum |
 |---|---|
-| iOS | 13.0 |
+| iOS | 15.0 (since 1.12.7; use 1.12.6 for iOS 13–14) |
 | Xcode | 14.0 |
 | Swift | 5.7 / 6.0 |
 | Objective-C | Fully supported |
@@ -23,12 +23,14 @@ Official iOS SDK for [OMICall](https://omicall.com/) — embed audio/video VoIP 
 
 ## Installation
 
-### CocoaPods (recommended)
+### CocoaPods
+
+CocoaPods Trunk became read-only on 2026-12-02, so new OmiKit versions are not published there (the last one on Trunk is 1.12.5). Install from GitHub with a release tag ([all releases](https://github.com/VIHATTeam/OmiKit/releases)):
 
 ```ruby
-platform :ios, '13.0'
+platform :ios, '15.0'
 
-pod 'OmiKit'
+pod 'OmiKit', :git => 'https://github.com/VIHATTeam/OmiKit.git', :tag => '1.12.7'
 ```
 
 Then run:
@@ -37,17 +39,9 @@ Then run:
 pod install
 ```
 
-**Specific version:**
+To upgrade, change `:tag` and run `pod update OmiKit`. A line without `:tag` (`pod 'OmiKit'` or `pod 'OmiKit', '~> 1.12'`) installs from Trunk and stops at 1.12.5.
 
-```ruby
-pod 'OmiKit', '~> 1.11'
-```
-
-**From GitHub directly (latest commit):**
-
-```ruby
-pod 'OmiKit', :git => 'https://github.com/VIHATTeam/OmiKit.git'
-```
+> Flutter (`omicall_flutter_plugin`) and React Native (`omikit-plugin`) apps don't add OmiKit to the Podfile: the plugin ships it. Remove any `pod 'OmiKit'` line there.
 
 ### Swift Package Manager
 
@@ -61,7 +55,7 @@ Or add to your `Package.swift`:
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/VIHATTeam/OmiKit.git", from: "1.11.30")
+    .package(url: "https://github.com/VIHATTeam/OmiKit.git", from: "1.12.7")
 ]
 ```
 
@@ -575,7 +569,7 @@ A complete SwiftUI example is included under [Example/SwiftUI-OMICall-Example](E
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release history.
 
-**Latest: v1.11.30** — video calls: system [Picture-in-Picture](#picture-in-picture-ios-15) (iOS 15+), [remote connection state](#remote-connection-state) + default overlay, sharper video (540x960 on good networks), and stability fixes (UI freeze on outgoing video, crash on Wi-Fi ↔ 4G switch, freeze after re-INVITE).
+**Latest: v1.12.7** — **minimum iOS is now 15.0**; fixes for incoming calls stuck on "connecting", missing video after an audio call, login right after logout, stale push tokens and the SDK log file; shorter video freezes.
 
 ---
 
