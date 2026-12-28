@@ -1,5 +1,67 @@
 # CHANGELOG of OmiKit
 
+## [1.12.7] - 2026-12-28
+
+### Breaking — minimum iOS is now 15.0
+
+- OmiKit now requires **iOS 15.0 or later** (was iOS 13.0). Xcode 27, used to build the SDK, no longer builds for iOS 13 or 14.
+- **What to do:** set `platform :ios, '15.0'` (or higher) in your Podfile and an iOS Deployment Target of 15.0 or higher in your app. Apps that must still support iOS 13 or 14 should stay on 1.12.6.
+- **Xcode on your side:** OmiKit is a prebuilt Objective-C framework, so you do not need Xcode 27. Any Xcode that can build for iOS 15 (Xcode 13 or later) works.
+- No API change.
+
+### Fix — incoming call stuck on "connecting" after answering
+
+- An incoming call from a VoIP push could ring, be answered, and then stay on "connecting" with no audio. The SIP account was never registered, so the call never reached the phone. Two timing cases caused it:
+  - **App closed, `preWarmEndpointWithCompletion:` called at launch.** The push arrived while that endpoint was still starting. The SDK destroyed it and started a new one, and the push skipped account registration in between. Now the SDK waits for the starting endpoint (up to 5 s) and reuses it.
+  - **Push right after the previous call.** About 8 s after a call ends the SDK shuts its endpoint down. A push that arrived during that shutdown skipped account registration. Now the push waits for the new endpoint (up to 8 s; about 3 s in practice), then registers. The wait stops early if the call ends or the user logs out.
+- Calls where the endpoint is already ready are not delayed.
+- `VoIPPushHandler establishConnection:` now also registers the account (and calls its completion) when the endpoint was still restarting; before, it did neither.
+- **New log entries:** `[ENDPOINT-INIT] Waited for pre-warm endpoint` and `[PUSH-WAIT] … ready after X s`.
+- No API change.
+
+### Fix — no video for the whole call when it came right after an audio call
+
+- **Symptom:** a video call placed or received a few seconds after an audio call (typically an incoming audio call from a VoIP push) connected with audio, but neither side had video for the whole call: no remote picture and our camera was not sent. Seen on 6 of 14 video calls in three days on one device (OmiKit 1.12.6).
+- **Cause:** the SDK keeps its call engine running for a few seconds after a call ends. An audio call set it up without video devices, and the next call reused that setup, so the video stream could not start (`Invalid video device`).
+- **Fix:** when the app declares camera access (`NSCameraUsageDescription` in Info.plist), the SDK always sets up its video devices and the iOS built-in camera preview, whatever type the first call was. Before, a video call on that reused setup also showed our own camera through a different renderer than every other video call. Audio calls do not open the camera or the video system, so they are unchanged.
+  - Apps without `NSCameraUsageDescription` keep the previous behavior. iOS terminates an app that opens the camera without it.
+  - Audio calls now always stay audio when the SDK renegotiates them: resuming from hold, a network change, or a media refresh. Before, these requests used the stack's default of one video stream, so on a setup that already had video devices an audio call could offer video, and the camera could start if the PBX accepted.
+- **New log entry:** the uploaded SDK log records whether video devices are set up for the account: `[VIDEO] account video devices ON` / `OFF`.
+- No API change.
+
+### Change — shorter video freezes, no loading spinner for short stalls
+
+- **Background:** in some video calls the remote picture froze for 1–3 seconds at a time and then resumed. During a freeze the decoder waits for a full picture (keyframe) from the other side. The analyzed calls showed no packet loss on the app side, so the missing data most likely did not reach the PBX from the other party.
+- **Faster recovery:** at the first decoding failure of a freeze, the SDK now asks the other side for a new keyframe over both RTCP and SIP INFO (`picture_fast_update`). Before, the SIP INFO request went out only after about 15 failed frames (about 1 second). Switchboard peers that ignore RTCP requests now get the request up to about 1 second earlier. Requests stay rate-limited (SIP INFO at most every 2 s), and none is sent in the 1.5 s after a resolution change.
+- **Loading spinner:** when no video arrives, the remote view keeps the last picture and shows the loading spinner after 2.5 seconds instead of 1 second. The keyframe request is still sent at 1 second. Short stalls now look like a brief pause instead of a loading screen. Recovery steps for longer freezes run at the same times as before.
+- **New log entry:** `[KF-1]` when a keyframe is requested at the start of a freeze.
+- No API change.
+
+### Fix — logging in right after logout could lose the new login or its push registration
+
+- **Symptom:** an app that logs out and logs in again shortly after (for example the React Native plugin, which waits at most 3 seconds for logout) could end up logged out, or logged in but no longer receiving incoming-call pushes.
+- **Cause:** `logoutWithCompletion:` sends `devices/remove` and waits for it (up to 30 seconds) before clearing the local SIP account. When the new login happened during that wait, the late logout cleared the new account, and the server could process the late remove after the new `devices/add`.
+- **Fix:**
+  - A logout now clears the local account only if no login has started since the logout began. Otherwise it keeps the new login and registers the device again.
+  - The same applies to `logoutAgent:` and `logoutCustomer:`.
+  - When the device has no VoIP or FCM token yet, `logoutWithCompletion:` now really logs out. Before, it reported success without clearing the account.
+
+### Fix — the check that removes a stale push token
+
+- When iOS delivers a VoIP token and no SIP account is logged in, the SDK asks the server to remove that token from old device records (`devices/removeDeviceInfo`). Three changes:
+  - The request no longer runs on the main thread (it blocked the UI while waiting for the network).
+  - It is skipped right after a reboot, before the phone is unlocked for the first time. At that point the logged-in account cannot be read yet, so a logged-in phone could remove its own push token.
+  - If a login happens while the request is in flight, the device is registered again afterwards.
+- **New log entries:** each device add/remove decision is written to the uploaded log as `[DEVICE]`.
+- No API change.
+
+### Fix — the SDK log file lost lines and mixed up their order
+
+- Log lines were written from several threads at once. When two lines were written at the same moment, one could overwrite the other, and lines often landed out of time order. On a test device, 12–20% of the lines were out of order and some lines were missing.
+- All log-file writes now go through one queue, in order, and reuse one open file. Writing is also lighter: the file is no longer opened and closed for every line.
+- Lines written while a log upload is in progress are now kept for the next upload. Before, they were deleted together with the uploaded file.
+- No API change. `LogFileManager` methods behave as before.
+
 ## [1.12.6] - 2026-12-09
 
 ### Fix — answered call with no audio in either direction

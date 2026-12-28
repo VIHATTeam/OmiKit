@@ -8,7 +8,7 @@
 
 Pod::Spec.new do |s|
   s.name             = 'OmiKit'
-  s.version          = '1.12.6'
+  s.version          = '1.12.7'
   s.homepage         = "https://omicall.com/"
   s.summary          = "OMICall Framework"
   s.license          = { :type => 'MIT', :file => 'LICENSE' }
@@ -18,8 +18,9 @@ Pod::Spec.new do |s|
   s.documentation_url = "https://api.omicall.com/web-sdk/mobile-sdk"
   s.changelog        = "https://github.com/VIHATTeam/OmiKit/releases"
 
-  # Xcode 26+ requires minimum iOS 12.0, OmiSIP binary requires iOS 13.0+
-  s.ios.deployment_target = '13.0'
+  # 1.12.7: minimum iOS 15.0 (Xcode 27 builds only for iOS 15+). Dynamic Objective-C
+  # framework: apps built with any Xcode that supports iOS 15 (Xcode 13+) can use it.
+  s.ios.deployment_target = '15.0'
   s.source           = { :git => 'https://github.com/VIHATTeam/OmiKit.git', :tag => s.version.to_s }
 
   # Configure XCFramework properly
