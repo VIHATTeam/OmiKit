@@ -1,5 +1,29 @@
 # CHANGELOG of OmiKit
 
+## [1.12.8] - 2026-12-28
+
+### Fix — device record kept across app reinstall
+
+- **Before:** `device_id` came straight from `identifierForVendor`, which usually changes when the app is deleted and installed again. Each reinstall left the old device record on the server.
+- **Now:** the SDK keeps `device_id` in the Keychain, so it stays the same after a reinstall. On the first launch with 1.12.8 it stores the `device_id` the device already uses, so upgrading devices keep their existing record.
+  - Stored on this device only: not synced to iCloud and not moved to a new iPhone, so two phones never share a `device_id`.
+  - Logout does not remove it.
+  - Before the first unlock after a reboot the Keychain cannot be read. The SDK then sends no `device_id` and registers the device again later.
+- Device registration, device removal and `getDeviceId` all use this same value.
+- No API change.
+
+### Fix — device registration retried when it fails
+
+- **Before:** if `devices/add` failed, the SDK only logged it and login still reported success, so after a user change the phone received no call push until the next init. A server error reply (not 2xx) also counted as success.
+- **Now:** a failed `devices/add` is retried in the background after 5 s, 15 s, 45 s, 2 min and 5 min. Login does not wait longer than before.
+  - A rejected account (HTTP 401/403) is not retried.
+  - A retry stops when the user logs out, logs in again, or uses `isSkipDevices`, or when a newer registration was sent.
+  - While a logout is in progress, no registration for that user is sent, so the device cannot be registered again after its removal.
+- **Fewer duplicate requests:** one init could send the same `devices/add` up to 3 times. An identical request that is in progress, or succeeded less than 10 s ago, is not sent again.
+- **Push token updates off the main thread:** each call added another listener for push-token updates, so after many calls one token update sent many registration requests on the main thread, each able to block it up to 30 s. There is now one listener, and the request runs in the background.
+- **New log entries:** `[DEVICE] devices/add OK`, `failed (HTTP …) — retry n/5`, `retry cancelled`, `giving up after 5 retries`, and `device_id saved to Keychain (first run)`. No tokens or passwords are logged.
+- No API change.
+
 ## [1.12.7] - 2026-12-28
 
 ### Breaking — minimum iOS is now 15.0
