@@ -1,5 +1,27 @@
 # CHANGELOG of OmiKit
 
+## [1.12.9] - 2026-12-29
+
+### Change — a second incoming call now rings before it is declined
+
+- **Situation:** a call arrives while another incoming call is still ringing on the phone. The SDK keeps the ringing call and declines the new one.
+- **Before:** the SDK answered the new call with 486 Busy Here at once, so the PBX recorded it as busy, with no ring time.
+- **Now:** the SDK sends 180 Ringing, then 486 Busy Here, as the Android SDK does since 2.9.11. The PBX records that the call rang on this phone (ring time in reports, hunt groups). If the 180 cannot be sent, the 486 is still sent.
+- The ringing call is not affected: no state change, CallKit screen, audio or notification for it.
+- A call that arrives while you are **talking** (not ringing) is unchanged: CallKit shows it as a waiting call.
+
+### New — the app is told about the declined call
+
+- The declined call is delivered to the missed-call block (`setMissedCallBlock:`) with the new reason **`OMICallTerminateReasonBusyOnAnotherCall`** (Swift: `.busyOnAnotherCall`), so the app can show a "you had another call" notification. It carries the caller number, name, `isVideo` and `omiId` (when the PBX sent one).
+- Reported once per call, even if the PBX sends several pushes for it. It is delivered on the main thread.
+- The call object is only a carrier: it never appears in the call list or call-state notifications.
+- **What to do:** if your missed-call handler filters on `terminateReason`, add the new value. A `switch` that ignores unknown reasons skips it until updated.
+  - `omiId` can be empty for this call. If your handler calls `checkHasShowMissedCall:` and your tenant has call-event sending on, that check returns NO for an empty `omiId`: skip the check for this reason, or accept an empty `omiId`.
+  - **React Native plugin:** `showMissedCall` drops this reason today (`default: return`) and runs `checkHasShowMissedCall` first. It needs OmiKit 1.12.9, a `.busyOnAnotherCall` case that shows the notification, and the `omiId` handling above.
+  - **Flutter plugin:** shows a notification for every missed-call event, so this call is already shown.
+- API change: one new value at the end of `OMICallTerminateReason`. Existing values keep their numbers.
+- **New log entries:** `[BUSY-RING] Rejected INVITE … with 180 + 486` and `[BUSY-RING] Declined call reported to the app`.
+
 ## [1.12.8] - 2026-12-28
 
 ### Fix — device record kept across app reinstall
