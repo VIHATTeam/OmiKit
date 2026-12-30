@@ -1,5 +1,21 @@
 # CHANGELOG of OmiKit
 
+## [1.12.10] - 2026-12-30
+
+### Fix — a declined second call now shows its number in iPhone Recents
+
+- **Situation:** a call push arrives while another incoming call is still ringing. The SDK keeps the ringing call and declines the new one (180, then 486).
+- **Before:** the declined call was listed in the Phone app's Recents without a number ("Unknown").
+- **Now:** it is listed with the caller's number and name, the same as any other missed call. With phone masking on, the masked number is shown.
+- Calls the user declines (486 or 603, depending on your decline setting) already kept their number in Recents and are unchanged.
+- **New log entry:** `Push reported to CallKit and ended (number=…)`.
+- No API change.
+
+### Fix — `[OmiClient dropCall:]` did nothing
+
+- **Before:** the method failed internally on every call, so 603 Decline was never sent and the call kept ringing.
+- **Now:** it sends 603 Decline, as documented. The React Native and Flutter plugins decline through the call object instead, so they were not affected.
+
 ## [1.12.9] - 2026-12-29
 
 ### Change — a second incoming call now rings before it is declined
