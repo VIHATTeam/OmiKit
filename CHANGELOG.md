@@ -1,5 +1,34 @@
 # CHANGELOG of OmiKit
 
+## [1.12.11] - 2026-12-31
+
+### Improvement — a slow or blocked STUN server no longer delays or fails calls
+
+- **Before:** the SDK waited for the STUN server while starting, up to about 13 s when it did not answer. A call made or received in that state waited up to 12.8 s and could then fail.
+- **Now:** the SDK starts without waiting. The STUN server is looked up and contacted in the background, and its last known address is reused when DNS is slow.
+  - If the STUN server does not answer, a call waits for it at most 1.5 s, then goes on through TURN. Calls in the next 60 s normally do not wait again.
+  - With a working STUN server, calls connect as before.
+- Not covered: a slow DNS lookup of the **TURN** server still delays a call.
+- **New log entries:** `[ENDPOINT-INIT] Started in … ms` (time per step), `[ENDPOINT-INIT] Slow start`, `[STUN] Server ready`, `[STUN] Server not reachable`, `[STUN] Slow DNS`.
+- No API change.
+
+### Fix — possible crash or missing video when one media line starts slowly
+
+- **Situation:** in a video call, OMISIP prepares audio first, then video. If audio was ready while video was still being prepared, the call was set up without video and the app then crashed.
+- **Now:** the call goes on only when all media lines are prepared.
+- Also fixed: a call could hang during setup when preparing it took longer than 2 s.
+
+### Fix — app froze after answering a video call from the lock screen
+
+- **Situation:** a video call is answered on the lock screen or while the app is in the background. About 1 s after the answer the app could freeze: no video screen, no touch response until the call ended. Audio could still be heard. It depended on timing, so most calls were not affected.
+- **Cause:** the main thread and the video renderer waited for each other. Present since 1.10.12.
+- **Now:** neither waits for the other. This also covers other SDK calls made on the main thread while the video picture is being shown or hidden.
+
+### Fix — screen froze when starting an outgoing video call
+
+- **Before:** the main thread waited until OMISIP had prepared the call, which took 1–3 s on a slow network.
+- **Now:** the main thread does not wait.
+
 ## [1.12.10] - 2026-12-30
 
 ### Fix — a declined second call now shows its number in iPhone Recents
