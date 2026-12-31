@@ -1,5 +1,19 @@
 # CHANGELOG of OmiKit
 
+## [1.12.12] - 2026-12-31
+
+### Fix — RTP quality log reported under the wrong call
+
+- **Situation:** during an answered call, a second call came in and was declined, missed or ended. The second call was reported with the first call's quality data (MOS, jitter, latency, packet loss), and the first call lost that part of its own data. Present since November 2023.
+- **Now:** every call keeps its own data and is reported once, under its own call id.
+  - A call that was never answered sends nothing.
+  - A measurement that arrives after its call ended is dropped. It could be added to the next call before.
+- The upload runs in the background. It used to hold up the end of the call for up to 30 s when the server was slow.
+- `network_type` now reports `5G`. On a phone with two SIMs, it is the type of the SIM used for data.
+- Safeguard: an ended call can no longer pass its call id to a new call, or take the id of the new one.
+- **New log entries:** `[RTP-LOG] Sending`, `[RTP-LOG] Reply`, `[RTP-LOG] Not sent`.
+- Call handling is unchanged. No change is needed in the app.
+
 ## [1.12.11] - 2026-12-31
 
 ### Improvement — a slow or blocked STUN server no longer delays or fails calls

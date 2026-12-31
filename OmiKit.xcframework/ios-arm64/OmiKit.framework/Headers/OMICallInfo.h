@@ -69,6 +69,16 @@
 
 - (void)addOMICallInfo:(NSString * _Nonnull)transaction_id ext:(NSString*_Nonnull) ext leg_name:(NSString* _Nonnull) leg_name total_time:(NSNumber* _Nonnull) total_time;
 
+/**
+ *  Sends the RTP log of ONE call. `samples` must belong to that call only.
+ *  Returns at once; the upload runs in the background.
+ */
+- (void)sendRtpLogForTransactionId:(NSString * _Nonnull)transactionId
+                               ext:(NSString * _Nullable)ext
+                          leg_name:(NSString * _Nonnull)legName
+                        total_time:(NSNumber * _Nonnull)totalTime
+                           samples:(NSArray<DetailRTPInfo *> * _Nonnull)samples;
+
 - (void)removeDetailRTPInfo;
 
 - (void)removeOMICallInfo;
